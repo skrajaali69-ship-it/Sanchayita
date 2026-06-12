@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System users (Students and Admins)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "joinedClassrooms": { "type": "array", "items": { "type": "string" } },
+        "studyScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Tasks created by students",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "date": { "type": "string", "format": "date-time" },
+        "reminderTime": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Notes created by students",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Classrooms created by admins",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "adminId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "title", "joinCode"]
+    },
+    "ClassroomModule": {
+      "title": "ClassroomModule",
+      "description": "Modules/Lessons inside a classroom",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "classroomId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classroomId", "title"]
+    },
+    "ClassroomAssignment": {
+      "title": "ClassroomAssignment",
+      "description": "Assignments/Tasks inside a classroom",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "classroomId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classroomId", "title"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "User tasks"
+    },
+    "/notes/{noteId}": {
+      "schema": "Note",
+      "description": "User notes"
+    },
+    "/classrooms/{classroomId}": {
+      "schema": "Classroom",
+      "description": "Admin created classrooms"
+    },
+    "/classroomModules/{moduleId}": {
+      "schema": "ClassroomModule",
+      "description": "Modules inside a classroom"
+    },
+    "/classroomAssignments/{assignmentId}": {
+      "schema": "ClassroomAssignment",
+      "description": "Assignments inside a classroom"
+    }
+  }
+}

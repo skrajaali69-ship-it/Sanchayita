@@ -1,0 +1,8 @@
+{
+  "name": "Remix: সঞ্চয়িতা",
+  "description": "A Bengali-oriented study management app with tasks, notes, and progress tracking, featuring a playful, colorful design.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

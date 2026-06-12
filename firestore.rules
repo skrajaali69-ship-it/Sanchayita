@@ -1,0 +1,147 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { 
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'; 
+    }
+    function existing() { return resource.data; }
+    function incoming() { return request.resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if isAdmin();
+    }
+
+    // Tasks 
+    function isValidTask(data) {
+      return data.keys().hasAll(['userId', 'title']) &&
+             data.keys().size() >= 2 && data.keys().size() <= 9 &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 500 &&
+             data.get('description', '') is string && data.get('description', '').size() <= 5000 &&
+             data.get('completed', false) is bool &&
+             data.get('date', '') is string && data.get('date', '').size() <= 100 &&
+             data.get('reminderTime', '') is string && data.get('reminderTime', '').size() <= 100 &&
+             data.get('reminderNotified', false) is bool &&
+             data.get('id', '') is string && data.get('id', '').size() <= 128;
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(taskId) && isValidTask(incoming());
+      allow update: if isSignedIn() && isValidId(taskId) && isValidTask(incoming()) &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().userId == existing().userId &&
+        (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'completed', 'date', 'reminderTime', 'reminderNotified', 'id']) || isAdmin());
+      allow delete: if isSignedIn() && isValidId(taskId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Notes
+    function isValidNote(data) {
+      return data.keys().hasAll(['userId', 'title']) &&
+             data.keys().size() >= 2 && data.keys().size() <= 8 &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 500 &&
+             data.get('content', '') is string && data.get('content', '').size() <= 100000 && 
+             data.get('date', '') is string && data.get('date', '').size() <= 100 &&
+             data.get('bgTemplate', '') is string && data.get('bgTemplate', '').size() <= 50 &&
+             data.get('watermarkStyle', '') is string && data.get('watermarkStyle', '').size() <= 50 &&
+             data.get('id', '') is string && data.get('id', '').size() <= 128;
+    }
+
+    match /notes/{noteId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(noteId) && isValidNote(incoming());
+      allow update: if isSignedIn() && isValidId(noteId) && isValidNote(incoming()) &&
+        (existing().userId == request.auth.uid || isAdmin()) &&
+        incoming().userId == existing().userId && 
+        (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'date', 'bgTemplate', 'watermarkStyle', 'id']) || isAdmin());
+      allow delete: if isSignedIn() && isValidId(noteId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Classrooms
+    function isValidClassroom(data) {
+      return data.keys().hasAll(['adminId', 'title', 'joinCode']) &&
+             data.keys().size() >= 3 && data.keys().size() <= 6 &&
+             data.adminId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.get('description', '') is string && data.get('description', '').size() <= 1000 &&
+             data.joinCode is string && data.joinCode.size() > 0 && data.joinCode.size() <= 20 &&
+             data.get('createdAt', '') is string && data.get('createdAt', '').size() <= 100 &&
+             data.get('id', '') is string && data.get('id', '').size() <= 128;
+    }
+
+    match /classrooms/{classroomId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidId(classroomId) && isValidClassroom(incoming());
+      allow update: if isAdmin() && isValidId(classroomId) && isValidClassroom(incoming()) &&
+        existing().adminId == request.auth.uid &&
+        incoming().adminId == existing().adminId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'joinCode', 'id']);
+      allow delete: if isAdmin() && existing().adminId == request.auth.uid;
+    }
+
+    // Classroom Modules
+    function isValidClassroomModule(data) {
+      return data.keys().hasAll(['classroomId', 'title']) &&
+             data.keys().size() >= 2 && data.keys().size() <= 5 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 500 &&
+             data.get('content', '') is string && data.get('content', '').size() <= 100000 &&
+             data.get('createdAt', '') is string && data.get('createdAt', '').size() <= 100 &&
+             data.get('id', '') is string && data.get('id', '').size() <= 128;
+    }
+
+    match /classroomModules/{moduleId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidId(moduleId) && isValidClassroomModule(incoming());
+      allow update: if isAdmin() && isValidId(moduleId) && isValidClassroomModule(incoming()) &&
+        incoming().classroomId == existing().classroomId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'id']);
+      allow delete: if isAdmin();
+    }
+
+    // Classroom Assignments
+    function isValidClassroomAssignment(data) {
+      return data.keys().hasAll(['classroomId', 'title']) &&
+             data.keys().size() >= 2 && data.keys().size() <= 6 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 500 &&
+             data.get('description', '') is string && data.get('description', '').size() <= 5000 &&
+             data.get('dueDate', '') is string && data.get('dueDate', '').size() <= 100 &&
+             data.get('createdAt', '') is string && data.get('createdAt', '').size() <= 100 &&
+             data.get('id', '') is string && data.get('id', '').size() <= 128;
+    }
+
+    match /classroomAssignments/{assignmentId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidId(assignmentId) && isValidClassroomAssignment(incoming());
+      allow update: if isAdmin() && isValidId(assignmentId) && isValidClassroomAssignment(incoming()) &&
+        incoming().classroomId == existing().classroomId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dueDate', 'id']);
+      allow delete: if isAdmin();
+    }
+    match /topStudents/{studentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /blogs/{blogId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
